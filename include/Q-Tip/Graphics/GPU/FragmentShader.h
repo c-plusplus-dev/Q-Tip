@@ -58,7 +58,7 @@ public:
 
     bool setTexture(
         uint32_t slot,
-        const Texture& texture
+        Texture* texture
     );
 
 private:

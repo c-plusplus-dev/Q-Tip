@@ -368,16 +368,17 @@ bool FragmentShader::setUniform(
 
 bool FragmentShader::setTexture(
     uint32_t slot,
-    const Texture& texture
+    Texture* texture
 ) {
     if (!isValid() ||
         slot >= _impl->samplerBindings.size() ||
-        !texture.isValid() ||
+        !texture ||
+        !texture->isValid() ||
         !_impl->sampler) {
         return false;
     }
 
-    SDL_Texture* sdlTexture = texture.nativeHandle();
+    SDL_Texture* sdlTexture = texture->nativeHandle();
 
     if (!sdlTexture) {
         return false;
