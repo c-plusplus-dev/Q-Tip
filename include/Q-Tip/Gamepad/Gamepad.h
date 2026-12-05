@@ -9,6 +9,8 @@
 #include "Q-Tip/Events/Event.h"
 #include <array>
 #include <optional>
+#include <algorithm>
+#include <memory>
 
 QTIP_CODE_BEGIN
 
