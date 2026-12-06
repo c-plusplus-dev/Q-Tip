@@ -646,58 +646,109 @@ inline std::string readFile(const fs::path &path) {
     return oss.str();
 }
 
-inline SDL_Texture* loadTexture(SDL_Renderer* renderer, const std::filesystem::path& path) {
+
+inline SDL_Texture* loadTexture(
+    SDL_Renderer* renderer,
+    const std::filesystem::path& path
+) {
     const std::string filename = path.string();
 
-    // Try the normal loading path first.
-    SDL_Texture* texture = IMG_LoadTexture(renderer, filename.c_str());
-
-    if (texture) {
-        return texture;
-    }
-
-    // Normal loading failed. Check whether this is actually a PNG.
-    SDL_IOStream* io = SDL_IOFromFile(filename.c_str(), "rb");
-
-    if (!io) {
-        help_err::error.error = fmt("Failed to open image '%s': %s", filename.c_str(), SDL_GetError());
-        return nullptr;
-    }
-
-    Uint8 signature[4]{};
-
-    const size_t bytesRead = SDL_ReadIO(io, signature, sizeof(signature));
-
-    const bool isPNG =
-        bytesRead == sizeof(signature) &&
-        signature[0] == 0x89 &&
-        signature[1] == 'P' &&
-        signature[2] == 'N' &&
-        signature[3] == 'G';
-
-    if (!isPNG) {
-        SDL_CloseIO(io);
-
-        help_err::error.error = fmt("IMG_LoadTexture failed for '%s': %s", filename.c_str(), SDL_GetError());
-        return nullptr;
-    }
-
-    // PNG fallback: bypass automatic format detection.
-    SDL_SeekIO(io, 0, SDL_IO_SEEK_SET);
-
-    SDL_Surface* surface = IMG_LoadPNG_IO(io);
-    SDL_CloseIO(io);
+    // Try the normal image-loading path first.
+    SDL_Surface* surface = IMG_Load(filename.c_str());
 
     if (!surface) {
-        help_err::error.error = fmt("PNG decoding failed for '%s': %s", filename.c_str(), SDL_GetError());
+        // Normal loading failed. Check whether this is actually a PNG.
+        SDL_IOStream* io = SDL_IOFromFile(filename.c_str(), "rb");
+
+        if (!io) {
+            help_err::error.error = fmt(
+                "Failed to open image '%s': %s",
+                filename.c_str(),
+                SDL_GetError()
+            );
+            return nullptr;
+        }
+
+        Uint8 signature[4]{};
+        const size_t bytesRead = SDL_ReadIO(
+            io,
+            signature,
+            sizeof(signature)
+        );
+
+        const bool isPNG =
+            bytesRead == sizeof(signature) &&
+            signature[0] == 0x89 &&
+            signature[1] == 'P' &&
+            signature[2] == 'N' &&
+            signature[3] == 'G';
+
+        if (!isPNG) {
+            SDL_CloseIO(io);
+
+            help_err::error.error = fmt(
+                "IMG_Load failed for '%s': %s",
+                filename.c_str(),
+                SDL_GetError()
+            );
+            return nullptr;
+        }
+
+        // PNG fallback: bypass automatic format detection.
+        if (SDL_SeekIO(io, 0, SDL_IO_SEEK_SET) < 0) {
+            SDL_CloseIO(io);
+
+            help_err::error.error = fmt(
+                "Failed to seek PNG '%s': %s",
+                filename.c_str(),
+                SDL_GetError()
+            );
+            return nullptr;
+        }
+
+        surface = IMG_LoadPNG_IO(io);
+        SDL_CloseIO(io);
+
+        if (!surface) {
+            help_err::error.error = fmt(
+                "PNG decoding failed for '%s': %s",
+                filename.c_str(),
+                SDL_GetError()
+            );
+            return nullptr;
+        }
+    }
+
+    // Normalize all loaded images to RGBA byte order.
+    SDL_Surface* rgba = SDL_ConvertSurface(
+        surface,
+        SDL_PIXELFORMAT_RGBA32
+    );
+
+    SDL_DestroySurface(surface);
+
+    if (!rgba) {
+        help_err::error.error = fmt(
+            "Failed to convert image '%s' to RGBA32: %s",
+            filename.c_str(),
+            SDL_GetError()
+        );
         return nullptr;
     }
 
-    texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_DestroySurface(surface);
+    SDL_Texture* texture = SDL_CreateTextureFromSurface(
+        renderer,
+        rgba
+    );
+
+    SDL_DestroySurface(rgba);
 
     if (!texture) {
-        help_err::error.error = fmt("PNG texture creation failed for '%s': %s", filename.c_str(), SDL_GetError());
+        help_err::error.error = fmt(
+            "Failed to create texture from '%s': %s",
+            filename.c_str(),
+            SDL_GetError()
+        );
     }
 
     return texture;
