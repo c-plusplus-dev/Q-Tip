@@ -188,6 +188,8 @@ struct FragmentShader::Impl {
         shaderInfo.num_storage_textures = 0;
         shaderInfo.num_storage_buffers = 0;
 
+        shaderInfo.entrypoint = source.format == SDL_GPU_SHADERFORMAT_MSL ? "main0" : "main";
+
         shader = SDL_CreateGPUShader(
             device,
             &shaderInfo
