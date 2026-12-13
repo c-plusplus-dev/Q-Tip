@@ -96,17 +96,23 @@ The aim is not to create a new game engine; Q-Tip should remain small, focused, 
 
 ## Building
 
-Clone the repository and configure it with CMake:
+You can either clone and compile yourself or install with HomeBrew.
 
 ```bash
 git clone https://github.com/ProPythonCoderAya/Q-Tip.git
 cd Q-Tip
 
-cmake -S . -B build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
+cmake --install build
 ```
 
-This compiles the `QTip` library and the example program.
+```bash
+brew install --HEAD sdl3 sdl3_image sdl3_ttf
+brew install --HEAD c-plusplus-dev/q-tip/q-tip
+```
+
+Q-Tip requires the head of SDL3, SDL3_image and SDL3_ttf.
 
 ## Using Q-Tip With CMake
 
