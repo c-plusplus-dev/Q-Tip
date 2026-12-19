@@ -9,38 +9,56 @@
 
 QTIP_CODE_BEGIN
 
-ModLoader ModLoader::instance;
+ModLoader* ModLoader::_modInstance = nullptr;
+
+ModLoader::ModLoader() {
+    _modInstance = this;
+}
 
 ModLoader::~ModLoader() {
     shutdown();
 }
 
 void ModLoader::handleEvent(const Event& event) {
-    for (const auto& mod : instance._mods) {
+    if (!_modInstance)
+        return;
+    for (const auto& mod : _modInstance->_mods) {
         mod->handleEvent(event);
     }
 }
 
 void ModLoader::beforePresent(Window& window) {
-    for (const auto& mod : instance._mods) {
+    if (!_modInstance)
+        return;
+    for (const auto& mod : _modInstance->_mods) {
         mod->beforePresent(window);
     }
 }
 
 void ModLoader::windowCreated(Window& window) {
-    for (const auto& mod : instance._mods) {
+    if (!_modInstance)
+        return;
+    for (const auto& mod : _modInstance->_mods) {
         mod->windowCreated(window);
     }
 }
 
 void ModLoader::windowDestroyed(Window& window) {
-    for (const auto& mod : instance._mods) {
+    if (!_modInstance)
+        return;
+    for (const auto& mod : _modInstance->_mods) {
         mod->windowDestroyed(window);
     }
 }
 
 void ModLoader::shutdown() {
-    instance._mods.clear(); // destructor of each mod should call shutdown
+    if (!_modInstance)
+        return;
+    for (const auto& mod : _modInstance->_mods) {
+        mod->shutdown();
+    }
+
+    _modInstance->_mods.clear();
 }
 
 QTIP_CODE_END

@@ -20,9 +20,11 @@ namespace {
 
 QTIP_CODE_BEGIN
 
-QTipRuntime QTipRuntime::instance;
+QTipRuntime QTipRuntime::_instance;
 
-QTipRuntime::QTipRuntime() = default;
+QTipRuntime::QTipRuntime() {
+    _modInstance = ModLoader::create();
+}
 
 QTipRuntime::~QTipRuntime() {
     if (!_hasInit) return;
@@ -40,13 +42,13 @@ QTipRuntime::~QTipRuntime() {
 }
 
 void QTipRuntime::fetchEvents() {
-    if (!instance._hasInit)
+    if (!_instance._hasInit)
         init();
-    for (Window* window : instance._windows)
+    for (Window* window : _instance._windows)
         window->beginFrame();
 
     SDL_Event e;
-    instance._events.clear();
+    _instance._events.clear();
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_EVENT_GAMEPAD_ADDED) {
             const auto id = e.gdevice.which;
@@ -75,15 +77,15 @@ void QTipRuntime::fetchEvents() {
         }
 
         if (auto event = translateEvent(e)) {
-            instance._events.push_back(event.value());
+            _instance._events.push_back(event.value());
         } else
             continue;
-        auto& event = instance._events.back();
+        auto& event = _instance._events.back();
 
         ModLoader::handleEvent(event);
 
         if (e.type == SDL_EVENT_QUIT) {
-            for (Window* window : instance._windows)
+            for (Window* window : _instance._windows)
                 window->handleEvent(event);
 
             continue;
@@ -91,7 +93,7 @@ void QTipRuntime::fetchEvents() {
 
         std::uint32_t windowID = event.windowID;
 
-        for (Window* window : instance._windows) {
+        for (Window* window : _instance._windows) {
             if (window->_id == windowID) {
                 window->handleEvent(event);
                 break;
@@ -101,27 +103,27 @@ void QTipRuntime::fetchEvents() {
 }
 
 std::vector<Window*> QTipRuntime::windows() {
-    return instance._windows;
+    return _instance._windows;
 }
 
 std::optional<Event> QTipRuntime::pollEvent() {
-    if (instance._events.empty())
+    if (_instance._events.empty())
         return std::nullopt;
-    return Detail::extract_front(instance._events);
+    return Detail::extract_front(_instance._events);
 }
 
 const Event* QTipRuntime::peekEvent() {
-    if (instance._events.empty())
+    if (_instance._events.empty())
         return nullptr;
-    return &instance._events.front();
+    return &_instance._events.front();
 }
 
 void QTipRuntime::setErrorMode(ErrorMode mode) {
-    instance._mode = mode;
+    _instance._mode = mode;
 }
 
 ErrorMode QTipRuntime::getErrorMode() {
-    return instance._mode;
+    return _instance._mode;
 }
 
 void QTipRuntime::reportError(
@@ -140,7 +142,7 @@ void QTipRuntime::reportError(
     }
 
     // Fatal error
-    switch (instance._mode) {
+    switch (_instance._mode) {
     case ErrorMode::DialogAndExit:
         if (!SDL_ShowSimpleMessageBox(
             SDL_MESSAGEBOX_ERROR,
@@ -182,7 +184,7 @@ void QTipRuntime::reportError(
 }
 
 void QTipRuntime::gamepadReceivesEventsInBackground(bool receives) {
-    if (!instance._hasInit)
+    if (!_instance._hasInit)
         init();
     SDL_SetHint(
         SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,
@@ -191,35 +193,35 @@ void QTipRuntime::gamepadReceivesEventsInBackground(bool receives) {
 }
 
 void QTipRuntime::registerWindow(Window* window) {
-    instance._windows.push_back(window);
+    _instance._windows.push_back(window);
 }
 
 void QTipRuntime::unregisterWindow(Window* window) {
-    std::erase(instance._windows, window);
+    std::erase(_instance._windows, window);
 }
 
 void QTipRuntime::replaceWindow(Window* oldWindow, Window* newWindow) {
-    const auto it = std::ranges::find(instance._windows, oldWindow);
+    const auto it = std::ranges::find(_instance._windows, oldWindow);
 
-    if (it != instance._windows.end()) {
+    if (it != _instance._windows.end()) {
         *it = newWindow;
         return;
     }
 
-    instance._windows.push_back(newWindow);
+    _instance._windows.push_back(newWindow);
 }
 
 std::optional<Event> QTipRuntime::pollEvent(const Window* window) {
-    for (auto it = instance._events.begin(); it != instance._events.end(); ++it) {
+    for (auto it = _instance._events.begin(); it != _instance._events.end(); ++it) {
         if (it->windowID == window->_id)
-            return Detail::extract(instance._events, it);
+            return Detail::extract(_instance._events, it);
     }
 
     return std::nullopt;
 }
 
 const Event* QTipRuntime::peekEvent(const Window* window) {
-    for (auto& _event : instance._events) {
+    for (auto& _event : _instance._events) {
         if (_event.windowID == window->_id)
             return &_event;
     }
@@ -228,7 +230,7 @@ const Event* QTipRuntime::peekEvent(const Window* window) {
 }
 
 void QTipRuntime::init() {
-    if (instance._hasInit) return;
+    if (_instance._hasInit) return;
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         reportError(
             "Oopsie!",
@@ -253,7 +255,7 @@ void QTipRuntime::init() {
 
     SDL_SetGamepadEventsEnabled(true);
 
-    instance._hasInit = true;
+    _instance._hasInit = true;
 }
 
 QTIP_CODE_END

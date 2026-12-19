@@ -12,8 +12,9 @@
 #include "Events/Event.h"
 
 QTIP_CODE_BEGIN
+    class ModLoader;
 
-class Window;
+    class Window;
 
 enum class ErrorMode {
     DialogAndExit,
@@ -69,7 +70,8 @@ private:
 
     static void init();
 
-    static QTipRuntime instance;
+    static QTipRuntime _instance;
+    std::unique_ptr<ModLoader> _modInstance;
 
     friend class Window;
     friend class Font;

@@ -7,9 +7,12 @@ QTIP_CODE_BEGIN
 
 template<ModType M>
 void ModLoader::load() {
+    if (!_modInstance)
+        return;
+    
     QTipRuntime::init();
 
-    for (const auto& mod : instance._mods) {
+    for (const auto& mod : _modInstance->_mods) {
         if (dynamic_cast<M*>(mod.get())) {
             return; // Already loaded
         }
@@ -19,18 +22,21 @@ void ModLoader::load() {
 
     mod->init();
 
-    instance._mods.push_back(std::move(mod));
+    _modInstance->_mods.push_back(std::move(mod));
 }
 
 template <ModType M>
 M* ModLoader::mod() {
-    for (const auto& mod : instance._mods) {
+    if (!_modInstance)
+        return nullptr;
+    
+    for (const auto& mod : _modInstance->_mods) {
         if (auto* result = dynamic_cast<M*>(mod.get())) {
             return result;
         }
     }
 
-    throw std::logic_error("Requested Mod \"" + std::string(M::NAME) + "\" is not loaded");
+    return nullptr;
 }
 
 QTIP_CODE_END

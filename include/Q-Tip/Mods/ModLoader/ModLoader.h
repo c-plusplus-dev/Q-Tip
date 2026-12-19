@@ -37,11 +37,13 @@ public:
     static M* mod();
 
 private:
-    ModLoader() = default;
+    ModLoader();
 
     ~ModLoader();
 
     std::vector<std::unique_ptr<Mod>> _mods;
+
+    static ModLoader* _modInstance;
 
     static void handleEvent(const Event& event);
 
@@ -52,11 +54,14 @@ private:
 
     static void shutdown();
 
-    static ModLoader instance;
+    static std::unique_ptr<ModLoader> create() {
+        return std::unique_ptr<ModLoader>(new ModLoader());
+    }
 
     friend class QTipRuntime;
     friend class Window;
     friend class Renderer;
+    friend struct std::default_delete<ModLoader>;
 };
 
 QTIP_CODE_END
