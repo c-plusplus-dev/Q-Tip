@@ -229,8 +229,8 @@ const Event* QTipRuntime::peekEvent(const Window* window) {
     return nullptr;
 }
 
-void QTipRuntime::init() {
-    if (_instance._hasInit) return;
+bool QTipRuntime::init() {
+    if (_instance._hasInit) return true;
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         reportError(
             "Oopsie!",
@@ -239,23 +239,28 @@ void QTipRuntime::init() {
             ErrorLevel::Fatal
         );
         std::cout << fmt("SDL_Init failed: %s", SDL_GetError()).c_str() << std::endl;
-        return;
+        return false;
     }
 
     if (!TTF_Init()) {
+        const std::string error = SDL_GetError();
+
+        SDL_Quit(); // quit sdl3
+        
         reportError(
             "Whoopsie!",
             "The application has failed to initialize. "
             "Please contact the creator of the application.",
             ErrorLevel::Fatal
         );
-        std::cout << fmt("TTF_Init failed: %s", SDL_GetError()) << std::endl;
-        return;
+        std::cout << fmt("TTF_Init failed: %s", error.c_str()) << std::endl;
+        return false;
     }
 
     SDL_SetGamepadEventsEnabled(true);
 
     _instance._hasInit = true;
+    return true;
 }
 
 QTIP_CODE_END

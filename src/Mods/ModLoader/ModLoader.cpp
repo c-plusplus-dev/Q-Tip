@@ -17,6 +17,7 @@ ModLoader::ModLoader() {
 
 ModLoader::~ModLoader() {
     shutdown();
+    _modInstance = nullptr;
 }
 
 void ModLoader::handleEvent(const Event& event) {

@@ -8,6 +8,7 @@
 #include <deque>
 #include <optional>
 #include <vector>
+#include <memory>
 
 #include "Events/Event.h"
 
@@ -68,7 +69,7 @@ private:
     static std::optional<Event> pollEvent(const Window* window);
     static const Event* peekEvent(const Window* window);
 
-    static void init();
+    static bool init();
 
     static QTipRuntime _instance;
     std::unique_ptr<ModLoader> _modInstance;

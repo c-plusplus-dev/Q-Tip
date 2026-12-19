@@ -10,7 +10,8 @@ void ModLoader::load() {
     if (!_modInstance)
         return;
     
-    QTipRuntime::init();
+    if (!QTipRuntime::init())
+        return;
 
     for (const auto& mod : _modInstance->_mods) {
         if (dynamic_cast<M*>(mod.get())) {

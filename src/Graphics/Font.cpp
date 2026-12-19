@@ -12,7 +12,8 @@
 QTIP_CODE_BEGIN
 
 Font::Font(fs::path path, float size) {
-    QTipRuntime::init();
+    if (!QTipRuntime::init())
+        return;
     _font = TTF_OpenFont(path.string().c_str(), size);
     if (!_font) {
         QTipLog(fmt("TTF_OpenFont failed: %s", SDL_GetError()), LOG_ERROR);
