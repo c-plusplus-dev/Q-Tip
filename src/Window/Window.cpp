@@ -17,6 +17,7 @@ QTIP_CODE_BEGIN
 
 Window::Window(const char* title, float width, float height)
 {
+    QTipRuntime::init();
     open(title, width, height);
     ModLoader::windowCreated(*this);
 }

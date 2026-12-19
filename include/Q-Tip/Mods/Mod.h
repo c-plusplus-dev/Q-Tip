@@ -33,7 +33,6 @@ public:
     [[nodiscard]] virtual std::string_view name() const = 0;
 
     virtual void init() {}
-    virtual void shutdown() {}
 
     virtual void handleEvent(const Event& event) {}
 
@@ -45,6 +44,9 @@ public:
     void log(const std::string_view message, const LogLevel level = LOG_INFO) const {
         QTipLog(fmt("[%s] %s", name().data(), message.data()), level);
     }
+
+protected:
+    virtual void shutdown() {}
 };
 
 QTIP_CODE_END

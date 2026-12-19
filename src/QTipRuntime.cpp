@@ -22,21 +22,13 @@ QTIP_CODE_BEGIN
 
 QTipRuntime QTipRuntime::instance;
 
-QTipRuntime::QTipRuntime() {
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
-        QTipLog(fmt("SDL_Init failed: %s", SDL_GetError()), LOG_FATAL);
-        exit(1);
-    }
-
-    if (!TTF_Init()) {
-        QTipLog(fmt("TTF_Init failed: %s", SDL_GetError()), LOG_FATAL);
-        exit(1);
-    }
-
-    SDL_SetGamepadEventsEnabled(true);
-}
+QTipRuntime::QTipRuntime() = default;
 
 QTipRuntime::~QTipRuntime() {
+    if (!_hasInit) return;
+
+    ModLoader::shutdown();
+
     TTF_Quit();
 
     for (auto& [id, gamepad] : gamepads)
@@ -48,6 +40,8 @@ QTipRuntime::~QTipRuntime() {
 }
 
 void QTipRuntime::fetchEvents() {
+    if (!instance._hasInit)
+        init();
     for (Window* window : instance._windows)
         window->beginFrame();
 
@@ -188,6 +182,8 @@ void QTipRuntime::reportError(
 }
 
 void QTipRuntime::gamepadReceivesEventsInBackground(bool receives) {
+    if (!instance._hasInit)
+        init();
     SDL_SetHint(
         SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,
         receives ? "1" : "0"
@@ -229,6 +225,35 @@ const Event* QTipRuntime::peekEvent(const Window* window) {
     }
 
     return nullptr;
+}
+
+void QTipRuntime::init() {
+    if (instance._hasInit) return;
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+        reportError(
+            "Oopsie!",
+            "The application has failed to initialize. "
+            "Please contact the creator of the application.",
+            ErrorLevel::Fatal
+        );
+        std::cout << fmt("SDL_Init failed: %s", SDL_GetError()).c_str() << std::endl;
+        return;
+    }
+
+    if (!TTF_Init()) {
+        reportError(
+            "Whoopsie!",
+            "The application has failed to initialize. "
+            "Please contact the creator of the application.",
+            ErrorLevel::Fatal
+        );
+        std::cout << fmt("TTF_Init failed: %s", SDL_GetError()) << std::endl;
+        return;
+    }
+
+    SDL_SetGamepadEventsEnabled(true);
+
+    instance._hasInit = true;
 }
 
 QTIP_CODE_END

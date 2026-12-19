@@ -7,9 +7,12 @@
 #include <Q-Tip/Logger/Log.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
+#include "Q-Tip/QTipRuntime.h"
+
 QTIP_CODE_BEGIN
 
 Font::Font(fs::path path, float size) {
+    QTipRuntime::init();
     _font = TTF_OpenFont(path.string().c_str(), size);
     if (!_font) {
         QTipLog(fmt("TTF_OpenFont failed: %s", SDL_GetError()), LOG_ERROR);

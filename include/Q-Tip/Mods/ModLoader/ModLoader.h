@@ -41,7 +41,7 @@ private:
 
     ~ModLoader();
 
-    std::vector<std::unique_ptr<Mod>> mods;
+    std::vector<std::unique_ptr<Mod>> _mods;
 
     static void handleEvent(const Event& event);
 
@@ -50,6 +50,8 @@ private:
     static void windowCreated  (Window& window);
     static void windowDestroyed(Window& window);
 
+    static void shutdown();
+
     static ModLoader instance;
 
     friend class QTipRuntime;
@@ -57,8 +59,8 @@ private:
     friend class Renderer;
 };
 
-#include "ModLoader.tpp"
-
 QTIP_CODE_END
+
+#include "ModLoader.tpp"
 
 #endif //QTIP_MODLOADER_H

@@ -57,6 +57,8 @@ private:
 
     ErrorMode _mode = ErrorMode::DialogAndExit;
 
+    bool _hasInit = false;
+
     static void registerWindow(Window* window);
     static void unregisterWindow(Window* window);
 
@@ -65,9 +67,13 @@ private:
     static std::optional<Event> pollEvent(const Window* window);
     static const Event* peekEvent(const Window* window);
 
+    static void init();
+
     static QTipRuntime instance;
 
     friend class Window;
+    friend class Font;
+    friend class ModLoader;
 };
 
 QTIP_CODE_END
