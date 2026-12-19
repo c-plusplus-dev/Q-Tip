@@ -132,7 +132,7 @@ bool Window::open(const char* title, float width, float height) {
     _shouldClose = false;
 
     _renderer.emplace(_window);
-    if (_renderer) // if creation fails and the mode is not ErrorMode::DialogAndExit
+    if (_renderer && _renderer->_renderer) // if creation fails and the mode is not ErrorMode::DialogAndExit
         _renderer->_window = this;
 
     SDL_StartTextInput(_window);
