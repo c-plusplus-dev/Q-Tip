@@ -85,10 +85,14 @@ void Font::destroy() {
 }
 
 float Font::getFontHeight() const {
+    if (!_font)
+        return 0.0f;
     return static_cast<float>(TTF_GetFontHeight(_font));
 }
 
 Point Font::getTextSize(const std::string& text) const {
+    if (!_font)
+        return {0.0f, 0.0f};
     int width, height;
     TTF_GetStringSize(_font, text.c_str(), 0, &width, &height);
     return {static_cast<float>(width), static_cast<float>(height)};

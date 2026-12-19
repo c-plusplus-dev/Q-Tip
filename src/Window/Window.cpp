@@ -26,7 +26,8 @@ Window::Window(const char* title, float width, float height)
 
 Window::~Window()
 {
-    ModLoader::windowDestroyed(*this);
+    if (_window)
+        ModLoader::windowDestroyed(*this);
     QTipRuntime::unregisterWindow(this);
     destroy();
 }
@@ -103,6 +104,9 @@ void Window::destroy()
 }
 
 bool Window::open(const char* title, float width, float height) {
+    if (_window)
+        return false;
+
     if (!QTipRuntime::init())
         return false;
 
@@ -125,9 +129,11 @@ bool Window::open(const char* title, float width, float height) {
 
     _width = width;
     _height = height;
+    _shouldClose = false;
 
     _renderer.emplace(_window);
-    _renderer.value()._window = this;
+    if (_renderer) // if creation fails and the mode is not ErrorMode::DialogAndExit
+        _renderer->_window = this;
 
     SDL_StartTextInput(_window);
 
