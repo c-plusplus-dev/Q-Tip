@@ -41,6 +41,9 @@ Font& Font::operator=(const Font& other) {
 }
 
 void Font::copy(const Font& other) {
+    if (!QTipRuntime::init())
+        return;
+
     TTF_Font* newFont =
         TTF_OpenFont(other._meta.path.string().c_str(), other._meta.size);
 

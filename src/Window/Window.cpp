@@ -19,7 +19,8 @@ Window::Window(const char* title, float width, float height)
 {
     if (!QTipRuntime::init())
         return;
-    open(title, width, height);
+    if (!open(title, width, height))
+        return;
     ModLoader::windowCreated(*this);
 }
 
@@ -101,7 +102,10 @@ void Window::destroy()
     _window = nullptr;
 }
 
-void Window::open(const char* title, float width, float height) {
+bool Window::open(const char* title, float width, float height) {
+    if (!QTipRuntime::init())
+        return false;
+
     _window = SDL_CreateWindow(
         title,
         static_cast<int>(width),
@@ -116,7 +120,7 @@ void Window::open(const char* title, float width, float height) {
             "Please contact the creator of the application.",
             ErrorLevel::Fatal
         );
-        return;
+        return false;
     }
 
     _width = width;
@@ -130,6 +134,8 @@ void Window::open(const char* title, float width, float height) {
     _id = SDL_GetWindowID(_window);
 
     QTipRuntime::registerWindow(this);
+
+    return true;
 }
 
 void Window::close() {

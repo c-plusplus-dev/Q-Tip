@@ -31,7 +31,7 @@ public:
 
     void destroy();
 
-    void open(const char* title, float width, float height);
+    bool open(const char* title, float width, float height);
     void close();
 
     void requestClose();

@@ -43,7 +43,8 @@ QTipRuntime::~QTipRuntime() {
 
 void QTipRuntime::fetchEvents() {
     if (!_instance._hasInit)
-        init();
+        if (!init())
+            return;
     for (Window* window : _instance._windows)
         window->beginFrame();
 
@@ -185,7 +186,8 @@ void QTipRuntime::reportError(
 
 void QTipRuntime::gamepadReceivesEventsInBackground(bool receives) {
     if (!_instance._hasInit)
-        init();
+        if (!init())
+            return;
     SDL_SetHint(
         SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,
         receives ? "1" : "0"
@@ -246,7 +248,7 @@ bool QTipRuntime::init() {
         const std::string error = SDL_GetError();
 
         SDL_Quit(); // quit sdl3
-        
+
         reportError(
             "Whoopsie!",
             "The application has failed to initialize. "
