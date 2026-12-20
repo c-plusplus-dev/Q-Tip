@@ -130,11 +130,28 @@ void Renderer::clear() {
     SDL_RenderClear(_renderer);
 }
 
-void Renderer::present() {
+void Renderer::present()
+{
     if (_window)
         ModLoader::beforePresent(*_window);
 
     SDL_RenderPresent(_renderer);
+
+    if (!_window || _window->_fpsDuration == Window::Duration::zero())
+        return;
+
+    const auto targetTime = _window->_frameBegin + _window->_fpsDuration;
+    const auto now = Window::SteadyClock::now();
+
+    if (now < targetTime) {
+        const auto remaining = targetTime - now;
+
+        SDL_DelayNS(
+            static_cast<Uint64>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(remaining).count()
+            )
+        );
+    }
 }
 
 void Renderer::setRenderColor(Color color) {

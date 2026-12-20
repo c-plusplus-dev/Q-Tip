@@ -15,8 +15,7 @@
 
 QTIP_CODE_BEGIN
 
-Window::Window(const char* title, float width, float height)
-{
+Window::Window(const char* title, float width, float height) {
     if (!QTipRuntime::init())
         return;
     if (!open(title, width, height))
@@ -24,8 +23,7 @@ Window::Window(const char* title, float width, float height)
     ModLoader::windowCreated(*this);
 }
 
-Window::~Window()
-{
+Window::~Window() {
     if (_window)
         ModLoader::windowDestroyed(*this);
     QTipRuntime::unregisterWindow(this);
@@ -39,8 +37,7 @@ Window::Window(Window&& other) noexcept
       _height(other._height),
       _shouldClose(other._shouldClose),
       _input(std::move(other._input)),
-      _id(other._id)
-{
+      _id(other._id) {
     QTipRuntime::replaceWindow(&other, this);
 
     other._window = nullptr;
@@ -52,8 +49,7 @@ Window::Window(Window&& other) noexcept
     _renderer.value()._window = this; // set window to this
 }
 
-Window& Window::operator=(Window&& other) noexcept
-{
+Window& Window::operator=(Window&& other) noexcept {
     if (this == &other) {
         return *this;
     }
@@ -86,8 +82,7 @@ Window& Window::operator=(Window&& other) noexcept
     return *this;
 }
 
-void Window::destroy()
-{
+void Window::destroy() {
     if (_renderer) {
         _renderer->destroy();
         _renderer.reset();
@@ -166,28 +161,23 @@ bool Window::isOpen() const {
     return _window != nullptr;
 }
 
-Renderer* Window::operator->()
-{
+Renderer* Window::operator->() {
     return &_renderer.value();
 }
 
-void Window::show()
-{
+void Window::show() {
     SDL_ShowWindow(_window);
 }
 
-void Window::hide()
-{
+void Window::hide() {
     SDL_HideWindow(_window);
 }
 
-void Window::setTitle(const char* title)
-{
+void Window::setTitle(const char* title) {
     SDL_SetWindowTitle(_window, title);
 }
 
-void Window::setSize(float width, float height)
-{
+void Window::setSize(float width, float height) {
     SDL_SetWindowSize(
         _window,
         static_cast<int>(width),
@@ -198,38 +188,42 @@ void Window::setSize(float width, float height)
     _height = height;
 }
 
-[[nodiscard]] float Window::width() const
-{
+void Window::setTargetFPS(float fps) {
+    if (fps <= 0 || !std::isfinite(fps)) {
+        _fpsDuration = Duration::zero();
+        return;
+    }
+    const double seconds_per_frame = 1.0 / fps;
+    _fpsDuration = std::chrono::duration_cast<Duration>(
+        std::chrono::duration<double>(seconds_per_frame)
+    );
+}
+
+[[nodiscard]] float Window::width() const {
     return _width;
 }
 
-[[nodiscard]] float Window::height() const
-{
+[[nodiscard]] float Window::height() const {
     return _height;
 }
 
-Point Window::size() const
-{
+Point Window::size() const {
     return {_width, _height};
 }
 
-[[nodiscard]] bool Window::shouldClose() const
-{
+[[nodiscard]] bool Window::shouldClose() const {
     return _shouldClose;
 }
 
-Renderer& Window::getRenderer()
-{
+Renderer& Window::getRenderer() {
     return _renderer.value();
 }
 
-Input& Window::input()
-{
+Input& Window::input() {
     return _input;
 }
 
-void Window::handleEvent(const Event& event)
-{
+void Window::handleEvent(const Event& event) {
     _input.processEvent(event);
 
     switch (event.type) {
@@ -256,13 +250,12 @@ const Event* Window::peekEvent() const {
     return QTipRuntime::peekEvent(this);
 }
 
-void Window::beginFrame()
-{
+void Window::beginFrame() {
     _input.beginFrame();
+    _frameBegin = SteadyClock::now();
 }
 
-Window::operator SDL_Window*() const
-{
+Window::operator SDL_Window*() const {
     return _window;
 }
 
