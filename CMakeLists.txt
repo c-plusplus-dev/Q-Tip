@@ -20,7 +20,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(FetchContent)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build static libraries" FORCE)
+    # QTip and its SDL dependencies are explicitly configured as static below.
+    # Do not force BUILD_SHARED_LIBS globally for the consuming project.
 
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
