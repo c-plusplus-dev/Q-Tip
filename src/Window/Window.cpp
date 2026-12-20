@@ -21,12 +21,17 @@ Window::Window(const char* title, float width, float height) {
         return;
     if (!open(title, width, height))
         return;
+
     ModLoader::windowCreated(*this);
+    _modLifecycleActive = true;
 }
 
 Window::~Window() {
-    if (_window)
+    if (_modLifecycleActive) {
         ModLoader::windowDestroyed(*this);
+        _modLifecycleActive = false;
+    }
+
     QTipRuntime::unregisterWindow(this);
     destroy();
 }
@@ -40,7 +45,8 @@ Window::Window(Window&& other) noexcept
       _shouldClose(other._shouldClose),
       _id(other._id),
       _frameBegin(other._frameBegin),
-      _fpsDuration(other._fpsDuration) {
+      _fpsDuration(other._fpsDuration),
+      _modLifecycleActive(other._modLifecycleActive) {
     if (_renderer)
         _renderer->_window = this;
 
@@ -54,11 +60,17 @@ Window::Window(Window&& other) noexcept
     other._id = 0;
     other._frameBegin = {};
     other._fpsDuration = Duration::zero();
+    other._modLifecycleActive = false;
 }
 
 Window& Window::operator=(Window&& other) noexcept {
     if (this == &other) {
         return *this;
+    }
+
+    if (_modLifecycleActive) {
+        ModLoader::windowDestroyed(*this);
+        _modLifecycleActive = false;
     }
 
     QTipRuntime::unregisterWindow(this);
@@ -73,6 +85,7 @@ Window& Window::operator=(Window&& other) noexcept {
     _id = other._id;
     _frameBegin = other._frameBegin;
     _fpsDuration = other._fpsDuration;
+    _modLifecycleActive = other._modLifecycleActive;
 
     if (_renderer)
         _renderer->_window = this;
@@ -87,6 +100,7 @@ Window& Window::operator=(Window&& other) noexcept {
     other._id = 0;
     other._frameBegin = {};
     other._fpsDuration = Duration::zero();
+    other._modLifecycleActive = false;
 
     return *this;
 }

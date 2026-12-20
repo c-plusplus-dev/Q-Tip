@@ -82,6 +82,7 @@ private:
     uint32_t _id = 0;
     TimePoint _frameBegin;
     Duration _fpsDuration{};
+    bool _modLifecycleActive = false;
 
     friend class Texture;
     friend class QTipRuntime;
