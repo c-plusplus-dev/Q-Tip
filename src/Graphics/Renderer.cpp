@@ -373,8 +373,11 @@ void Renderer::renderGeometry(
         }
     }
 
-    if (texture && !texture->isValid())
+    if (texture &&
+        (!texture->isValid() ||
+         SDL_GetRendererFromTexture(texture->nativeHandle()) != _renderer)) {
         return;
+    }
 
     std::vector<SDL_Vertex> sdlVertices;
     sdlVertices.reserve(vertices.size());
@@ -415,8 +418,10 @@ void Renderer::renderTextCentered(const Font& font, const char* text, float x, f
 }
 
 void Renderer::renderTexture(Texture& texture, Rect srcRect, Rect dstRect) {
-    if (!_renderer || !texture.isValid())
+    if (!_renderer || !texture.isValid() ||
+        SDL_GetRendererFromTexture(texture.nativeHandle()) != _renderer) {
         return;
+    }
 
     SDL_FRect src;
     SDL_FRect dst;
@@ -439,8 +444,10 @@ void Renderer::renderTexture(Texture& texture, Rect srcRect, Rect dstRect) {
 }
 
 void Renderer::setTarget(RenderTexture& renderTarget) {
-    if (!_renderer || !renderTarget.isValid())
+    if (!_renderer || !renderTarget.isValid() ||
+        SDL_GetRendererFromTexture(renderTarget.nativeHandle()) != _renderer) {
         return;
+    }
 
     _renderTargetStack.push_back(SDL_GetRenderTarget(_renderer));
     SDL_SetRenderTarget(_renderer, renderTarget.nativeHandle());
