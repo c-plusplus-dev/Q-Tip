@@ -4,6 +4,7 @@
 
 #include "Q-Tip/Window/Window.h"
 
+#include <cmath>
 #include <utility>
 
 #include "../include/Helpers.h"
@@ -33,20 +34,26 @@ Window::~Window() {
 Window::Window(Window&& other) noexcept
     : _window(other._window),
       _renderer(std::move(other._renderer)),
+      _input(std::move(other._input)),
       _width(other._width),
       _height(other._height),
       _shouldClose(other._shouldClose),
-      _input(std::move(other._input)),
-      _id(other._id) {
+      _id(other._id),
+      _frameBegin(other._frameBegin),
+      _fpsDuration(other._fpsDuration) {
+    if (_renderer)
+        _renderer->_window = this;
+
     QTipRuntime::replaceWindow(&other, this);
 
     other._window = nullptr;
+    other._renderer.reset();
     other._width = 0;
     other._height = 0;
     other._shouldClose = true;
-    other.close();
-
-    _renderer.value()._window = this; // set window to this
+    other._id = 0;
+    other._frameBegin = {};
+    other._fpsDuration = Duration::zero();
 }
 
 Window& Window::operator=(Window&& other) noexcept {
@@ -54,48 +61,55 @@ Window& Window::operator=(Window&& other) noexcept {
         return *this;
     }
 
-    // Remove this object from the runtime before destroying
-    // the resources it currently owns.
     QTipRuntime::unregisterWindow(this);
-
     destroy();
 
     _window = other._window;
     _renderer = std::move(other._renderer);
+    _input = std::move(other._input);
     _width = other._width;
     _height = other._height;
     _shouldClose = other._shouldClose;
-    _input = std::move(other._input);
     _id = other._id;
+    _frameBegin = other._frameBegin;
+    _fpsDuration = other._fpsDuration;
 
-    _renderer.value()._window = this; // set window to this
+    if (_renderer)
+        _renderer->_window = this;
 
-    // Transfer other's runtime registration to this object.
     QTipRuntime::replaceWindow(&other, this);
 
     other._window = nullptr;
+    other._renderer.reset();
     other._width = 0;
     other._height = 0;
     other._shouldClose = true;
-    other.close();
+    other._id = 0;
+    other._frameBegin = {};
+    other._fpsDuration = Duration::zero();
 
     return *this;
 }
 
 void Window::destroy() {
+    QTipRuntime::unregisterWindow(this);
+
     if (_renderer) {
         _renderer->destroy();
         _renderer.reset();
     }
 
-    if (!_window) {
-        return;
+    if (_window) {
+        SDL_StopTextInput(_window);
+        SDL_DestroyWindow(_window);
+        _window = nullptr;
     }
 
-    SDL_StopTextInput(_window);
-
-    SDL_DestroyWindow(_window);
-    _window = nullptr;
+    _id = 0;
+    _width = 0;
+    _height = 0;
+    _shouldClose = true;
+    _frameBegin = {};
 }
 
 bool Window::open(const char* title, float width, float height) {
@@ -127,9 +141,13 @@ bool Window::open(const char* title, float width, float height) {
     _shouldClose = false;
 
     _renderer.emplace(_window);
-    if (_renderer && _renderer->_renderer) // if creation fails and the mode is not ErrorMode::DialogAndExit
-        _renderer->_window = this;
 
+    if (!_renderer->_renderer) {
+        destroy();
+        return false;
+    }
+
+    _renderer->_window = this;
     SDL_StartTextInput(_window);
 
     _id = SDL_GetWindowID(_window);
@@ -140,17 +158,7 @@ bool Window::open(const char* title, float width, float height) {
 }
 
 void Window::close() {
-    if (!_window)
-        return;
-
-    QTipRuntime::unregisterWindow(this);
-
     destroy();
-
-    _id = 0;
-    _width = 0;
-    _height = 0;
-    _shouldClose = true;
 }
 
 void Window::requestClose() {
@@ -189,14 +197,28 @@ void Window::setSize(float width, float height) {
 }
 
 void Window::setTargetFPS(float fps) {
-    if (fps <= 0 || !std::isfinite(fps)) {
+    if (fps <= 0.0f || !std::isfinite(fps)) {
         _fpsDuration = Duration::zero();
         return;
     }
-    const double seconds_per_frame = 1.0 / fps;
+
+    const double secondsPerFrame = 1.0 / static_cast<double>(fps);
+    const double maximumSeconds =
+        std::chrono::duration<double>(Duration::max()).count();
+
+    if (!std::isfinite(secondsPerFrame) || secondsPerFrame >= maximumSeconds) {
+        _fpsDuration = Duration::max();
+        return;
+    }
+
     _fpsDuration = std::chrono::duration_cast<Duration>(
-        std::chrono::duration<double>(seconds_per_frame)
+        std::chrono::duration<double>(secondsPerFrame)
     );
+
+    // A very high requested FPS can round down to a zero clock duration.
+    // Keep the cap enabled at the clock's finest representable interval.
+    if (_fpsDuration <= Duration::zero())
+        _fpsDuration = Duration{1};
 }
 
 [[nodiscard]] float Window::width() const {

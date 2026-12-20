@@ -3,6 +3,9 @@
 //
 
 #include <Q-Tip/Graphics/Renderer.h>
+#include <cmath>
+#include <limits>
+#include <utility>
 #include <Q-Tip/Graphics/Texture.h>
 #include <SDL3/SDL.h>
 #include "../include/Helpers.h"
@@ -34,6 +37,42 @@ namespace mapbox::util {
 QTIP_CODE_BEGIN
 
 namespace {
+    void drawCircleOutline(
+        SDL_Renderer* renderer,
+        float centerX,
+        float centerY,
+        float radius
+    ) {
+        if (!renderer || !std::isfinite(centerX) || !std::isfinite(centerY) ||
+            !std::isfinite(radius) || radius < 0.0f) {
+            return;
+        }
+
+        float x = radius;
+        float y = 0.0f;
+        float decision = 1.0f - x;
+
+        while (y <= x) {
+            SDL_RenderPoint(renderer, centerX + x, centerY + y);
+            SDL_RenderPoint(renderer, centerX + y, centerY + x);
+            SDL_RenderPoint(renderer, centerX - y, centerY + x);
+            SDL_RenderPoint(renderer, centerX - x, centerY + y);
+            SDL_RenderPoint(renderer, centerX - x, centerY - y);
+            SDL_RenderPoint(renderer, centerX - y, centerY - x);
+            SDL_RenderPoint(renderer, centerX + y, centerY - x);
+            SDL_RenderPoint(renderer, centerX + x, centerY - y);
+
+            y += 1.0f;
+
+            if (decision < 0.0f) {
+                decision += 2.0f * y + 1.0f;
+            } else {
+                x -= 1.0f;
+                decision += 2.0f * (y - x) + 1.0f;
+            }
+        }
+    }
+
     std::vector<int> triangulatePolygon(
         const std::vector<Vertex>& vertices
     ) {
@@ -95,9 +134,17 @@ Renderer::~Renderer() {
 }
 
 Renderer::Renderer(Renderer&& other) noexcept
-    : _renderer(other._renderer), _window(other._window) {
+    : _renderer(other._renderer),
+      _renderTargetStack(std::move(other._renderTargetStack)),
+      _currentClip(other._currentClip),
+      _clipStack(std::move(other._clipStack)),
+      _mode(other._mode),
+      _blendStack(std::move(other._blendStack)),
+      _window(other._window) {
     other._renderer = nullptr;
     other._window = nullptr;
+    other._currentClip = {};
+    other._mode = RenderBlendMode::None;
 }
 
 Renderer& Renderer::operator=(Renderer&& other) noexcept {
@@ -108,18 +155,33 @@ Renderer& Renderer::operator=(Renderer&& other) noexcept {
     destroy();
 
     _renderer = other._renderer;
+    _renderTargetStack = std::move(other._renderTargetStack);
+    _currentClip = other._currentClip;
+    _clipStack = std::move(other._clipStack);
+    _mode = other._mode;
+    _blendStack = std::move(other._blendStack);
     _window = other._window;
+
     other._renderer = nullptr;
     other._window = nullptr;
+    other._currentClip = {};
+    other._mode = RenderBlendMode::None;
 
     return *this;
 }
 
 void Renderer::destroy() {
-    if (!_renderer) return;
-    SDL_DestroyRenderer(_renderer);
-    _renderer = nullptr;
+    if (_renderer) {
+        SDL_DestroyRenderer(_renderer);
+        _renderer = nullptr;
+    }
+
     _window = nullptr;
+    _renderTargetStack.clear();
+    _currentClip = {};
+    _clipStack.clear();
+    _mode = RenderBlendMode::None;
+    _blendStack.clear();
 }
 
 Renderer::operator SDL_Renderer*() const {
@@ -132,25 +194,31 @@ void Renderer::clear() {
 
 void Renderer::present()
 {
+    if (!_renderer)
+        return;
+
     if (_window)
         ModLoader::beforePresent(*_window);
 
     SDL_RenderPresent(_renderer);
 
-    if (!_window || _window->_fpsDuration == Window::Duration::zero())
+    if (!_window ||
+        _window->_fpsDuration <= Window::Duration::zero() ||
+        _window->_frameBegin == Window::TimePoint{}) {
+        return;
+    }
+
+    const auto elapsed = Window::SteadyClock::now() - _window->_frameBegin;
+
+    if (elapsed >= _window->_fpsDuration)
         return;
 
-    const auto targetTime = _window->_frameBegin + _window->_fpsDuration;
-    const auto now = Window::SteadyClock::now();
+    const auto remaining = _window->_fpsDuration - elapsed;
+    const auto remainingNanoseconds =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(remaining);
 
-    if (now < targetTime) {
-        const auto remaining = targetTime - now;
-
-        SDL_DelayNS(
-            static_cast<Uint64>(
-                std::chrono::duration_cast<std::chrono::nanoseconds>(remaining).count()
-            )
-        );
+    if (remainingNanoseconds > std::chrono::nanoseconds::zero()) {
+        SDL_DelayNS(static_cast<Uint64>(remainingNanoseconds.count()));
     }
 }
 
@@ -167,10 +235,20 @@ void Renderer::renderLine(Line line) {
 }
 
 void Renderer::renderThickLine(Line line, float thickness, bool rounded_edges) {
+    if (!_renderer || !std::isfinite(thickness) || thickness <= 0.0f)
+        return;
+
+    if (!std::isfinite(line.start.x) || !std::isfinite(line.start.y) ||
+        !std::isfinite(line.end.x) || !std::isfinite(line.end.y)) {
+        return;
+    }
+
     DrawThickLine(_renderer, line.start.x, line.start.y, line.end.x, line.end.y, thickness);
+
     if (rounded_edges) {
-        renderCircle({line.start, thickness / 2.0f - 1.0f});
-        renderCircle({line.end  , thickness / 2.0f - 1.0f});
+        const float radius = thickness / 2.0f;
+        renderCircle({line.start, radius});
+        renderCircle({line.end, radius});
     }
 }
 
@@ -189,13 +267,39 @@ void Renderer::renderRoundedRect(Rect rect, int radius) {
 }
 
 void Renderer::renderCircle(Circle circle, bool filled) {
-    DrawCircle(_renderer, circle.center.x, circle.center.y, circle.radius);
+    if (!_renderer || !std::isfinite(circle.radius) || circle.radius < 0.0f)
+        return;
+
+    if (filled) {
+        DrawCircle(_renderer, circle.center.x, circle.center.y, circle.radius);
+        return;
+    }
+
+    drawCircleOutline(
+        _renderer,
+        circle.center.x,
+        circle.center.y,
+        circle.radius
+    );
 }
 
 void Renderer::renderTriangle(Triangle triangle, bool filled) {
+    if (!_renderer)
+        return;
+
+    if (!filled) {
+        renderLine({triangle.a, triangle.b});
+        renderLine({triangle.b, triangle.c});
+        renderLine({triangle.c, triangle.a});
+        return;
+    }
+
     SDL_Vertex verts[3];
-    float r, g, b, a;
-    SDL_GetRenderDrawColorFloat(_renderer, &r, &g, &b, &a);
+    float r = 0.0f, g = 0.0f, b = 0.0f, a = 0.0f;
+
+    if (!SDL_GetRenderDrawColorFloat(_renderer, &r, &g, &b, &a))
+        return;
+
     verts[0] = {{triangle.a.x, triangle.a.y}, {r, g, b, a}, {0, 0}};
     verts[1] = {{triangle.b.x, triangle.b.y}, {r, g, b, a}, {0, 0}};
     verts[2] = {{triangle.c.x, triangle.c.y}, {r, g, b, a}, {0, 0}};
@@ -245,7 +349,33 @@ void Renderer::renderGeometry(
     renderGeometry(vertices, indices, texture);
 }
 
-void Renderer::renderGeometry(const std::vector<Vertex>& vertices, const std::vector<int>& indices, const Texture* texture) {
+void Renderer::renderGeometry(
+    const std::vector<Vertex>& vertices,
+    const std::vector<int>& indices,
+    const Texture* texture
+) {
+    if (!_renderer || vertices.size() < 3 ||
+        vertices.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        indices.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return;
+    }
+
+    if (indices.empty()) {
+        if (vertices.size() % 3 != 0)
+            return;
+    } else {
+        if (indices.size() % 3 != 0)
+            return;
+
+        for (const int index : indices) {
+            if (index < 0 || static_cast<std::size_t>(index) >= vertices.size())
+                return;
+        }
+    }
+
+    if (texture && !texture->isValid())
+        return;
+
     std::vector<SDL_Vertex> sdlVertices;
     sdlVertices.reserve(vertices.size());
 
@@ -267,7 +397,7 @@ void Renderer::renderGeometry(const std::vector<Vertex>& vertices, const std::ve
         texture ? texture->nativeHandle() : nullptr,
         sdlVertices.data(),
         static_cast<int>(sdlVertices.size()),
-        indices.data(),
+        indices.empty() ? nullptr : indices.data(),
         static_cast<int>(indices.size())
     );
 }
@@ -285,6 +415,9 @@ void Renderer::renderTextCentered(const Font& font, const char* text, float x, f
 }
 
 void Renderer::renderTexture(Texture& texture, Rect srcRect, Rect dstRect) {
+    if (!_renderer || !texture.isValid())
+        return;
+
     SDL_FRect src;
     SDL_FRect dst;
     SDL_FRect* srcPtr = nullptr;
@@ -306,6 +439,9 @@ void Renderer::renderTexture(Texture& texture, Rect srcRect, Rect dstRect) {
 }
 
 void Renderer::setTarget(RenderTexture& renderTarget) {
+    if (!_renderer || !renderTarget.isValid())
+        return;
+
     _renderTargetStack.push_back(SDL_GetRenderTarget(_renderer));
     SDL_SetRenderTarget(_renderer, renderTarget.nativeHandle());
 }
@@ -372,7 +508,8 @@ void Renderer::resetBlendMode() {
         return;
     }
 
-    SDL_SetRenderDrawBlendMode(_renderer, static_cast<SDL_BlendMode>(_blendStack.back()));
+    _mode = _blendStack.back();
+    SDL_SetRenderDrawBlendMode(_renderer, static_cast<SDL_BlendMode>(_mode));
     _blendStack.pop_back();
 }
 

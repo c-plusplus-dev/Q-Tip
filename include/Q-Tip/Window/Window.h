@@ -5,6 +5,8 @@
 #ifndef QTIP_WINDOW_H
 #define QTIP_WINDOW_H
 
+#include <chrono>
+#include <cstdint>
 #include <optional>
 #include <Q-Tip/Config.h>
 #include <Q-Tip/Graphics/Renderer.h>

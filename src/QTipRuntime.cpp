@@ -195,7 +195,11 @@ void QTipRuntime::gamepadReceivesEventsInBackground(bool receives) {
 }
 
 void QTipRuntime::registerWindow(Window* window) {
-    _instance._windows.push_back(window);
+    if (!window)
+        return;
+
+    if (std::ranges::find(_instance._windows, window) == _instance._windows.end())
+        _instance._windows.push_back(window);
 }
 
 void QTipRuntime::unregisterWindow(Window* window) {
@@ -203,14 +207,16 @@ void QTipRuntime::unregisterWindow(Window* window) {
 }
 
 void QTipRuntime::replaceWindow(Window* oldWindow, Window* newWindow) {
+    if (!oldWindow || !newWindow || oldWindow == newWindow)
+        return;
+
     const auto it = std::ranges::find(_instance._windows, oldWindow);
 
-    if (it != _instance._windows.end()) {
-        *it = newWindow;
+    // Moving an unregistered/closed Window must not register it as a side effect.
+    if (it == _instance._windows.end())
         return;
-    }
 
-    _instance._windows.push_back(newWindow);
+    *it = newWindow;
 }
 
 std::optional<Event> QTipRuntime::pollEvent(const Window* window) {

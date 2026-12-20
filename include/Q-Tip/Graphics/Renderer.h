@@ -6,6 +6,7 @@
 #define QTIP_RENDERER_H
 
 #include <Q-Tip/Config.h>
+#include <vector>
 #include <Q-Tip/Graphics/Color.h>
 
 #include "Font.h"
