@@ -5,7 +5,6 @@ QTIP_CODE_BEGIN
 Clock::Clock() {
     start = SteadyClock::now();
     lastCall = start;
-    lastDelta = start;
 }
 
 ms Clock::now() const {
@@ -22,17 +21,6 @@ ms Clock::elapsedFromLastCall() {
     ).count();
 
     lastCall = current;
-    return delta;
-}
-
-float Clock::deltaTime() {
-    const auto current = SteadyClock::now();
-
-    const float delta = std::chrono::duration<float>(
-        current - lastDelta
-    ).count();
-
-    lastDelta = current;
     return delta;
 }
 

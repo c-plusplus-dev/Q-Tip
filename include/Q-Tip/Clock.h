@@ -16,15 +16,12 @@ public:
 
     [[nodiscard]] ms elapsedFromLastCall();
 
-    [[nodiscard]] float deltaTime();
-
 private:
     using SteadyClock = std::chrono::steady_clock;
     using TimePoint = SteadyClock::time_point;
 
     TimePoint start;
     TimePoint lastCall;
-    TimePoint lastDelta;
 };
 
 QTIP_CODE_END

@@ -24,7 +24,7 @@ QTipRuntime QTipRuntime::_instance;
 
 QTipRuntime::QTipRuntime() {
     _modInstance = ModLoader::create();
-    setTargetFPS(12); // test
+    setTargetFPS(0); // unlimited default
 }
 
 QTipRuntime::~QTipRuntime() {
@@ -49,7 +49,30 @@ void QTipRuntime::fetchEvents() {
 
     waitForFPS();
 
-    _instance._frameBegin = SteadyClock::now();
+    const auto now = SteadyClock::now();
+
+    if (_instance._firstFrame) {
+        _instance._firstFrame = false;
+        _instance._deltaTime = 0.0f;
+        _instance._fps = 0.0f;
+    } else {
+        _instance._deltaTime = std::chrono::duration<float>(
+            now - _instance._frameBegin
+        ).count();
+
+        if (_instance._deltaTime > 0.0f) {
+            const float instantaneousFPS = 1.0f / _instance._deltaTime;
+
+            constexpr float smoothing = 0.1f;
+
+            if (_instance._fps == 0.0f)
+                _instance._fps = instantaneousFPS;
+            else
+                _instance._fps += smoothing * (instantaneousFPS - _instance._fps);
+        }
+    }
+
+    _instance._frameBegin = now;
 
     for (Window* window : _instance._windows)
         window->beginFrame();
@@ -223,6 +246,14 @@ void QTipRuntime::setTargetFPS(float fps) {
     // Keep the cap enabled at the clock's finest representable interval.
     if (_instance._fpsDuration <= Duration::zero())
         _instance._fpsDuration = Duration{1};
+}
+
+float QTipRuntime::deltaTime() {
+    return _instance._deltaTime;
+}
+
+float QTipRuntime::fps() {
+    return _instance._fps;
 }
 
 void QTipRuntime::registerWindow(Window* window) {

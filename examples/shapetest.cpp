@@ -3,6 +3,7 @@
 #include <random>
 #include <vector>
 #include <algorithm>
+#include <iostream>
 
 using namespace QTip;
 
@@ -89,8 +90,6 @@ namespace {
 int main() {
     Window window("Q-Tip Shape Test", 800, 600);
 
-    Clock clock;
-
     std::vector<MovingTriangle> triangles;
 
     std::uniform_real_distribution speed(-200.0f, 200.0f);
@@ -111,14 +110,12 @@ int main() {
         });
     }
 
+    QTipRuntime::setTargetFPS(60.0f);
     while (!window.shouldClose()) {
         QTipRuntime::fetchEvents();
 
         // Delta time in seconds.
-        float dt = static_cast<float>(clock.elapsedFromLastCall()) / 1000.0f;
-
-        // Avoid huge movement if the program freezes for a moment.
-        dt = std::min(dt, 0.05f);
+        float dt = QTipRuntime::deltaTime();
 
         // IMPORTANT: get the current window dimensions every frame.
         float width = window.width();

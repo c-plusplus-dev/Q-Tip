@@ -50,6 +50,8 @@ public:
     static void gamepadReceivesEventsInBackground(bool receives);
 
     static void setTargetFPS(float fps);
+    static float deltaTime();
+    static float fps();
 
 private:
     using SteadyClock = std::chrono::steady_clock;
@@ -71,6 +73,10 @@ private:
     TimePoint _frameBegin;
 
     Duration _fpsDuration{};
+
+    bool _firstFrame = true;
+    float _deltaTime = 0.0f;
+    float _fps = 0.0f;
 
     static void registerWindow(Window* window);
     static void unregisterWindow(Window* window);
