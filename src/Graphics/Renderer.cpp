@@ -399,6 +399,10 @@ void Renderer::renderTextCentered(const Font& font, const char* text, float x, f
 }
 
 void Renderer::renderTexture(Texture& texture, Rect srcRect, Rect dstRect) {
+    if (!_renderer || !texture.isValid() ||
+        SDL_GetRendererFromTexture(texture.nativeHandle()) != _renderer) {
+        return;
+    }
 
     SDL_FRect src;
     SDL_FRect dst;
