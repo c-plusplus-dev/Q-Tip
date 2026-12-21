@@ -7,6 +7,7 @@
 
 #include <Q-Tip/Config.h>
 #include <filesystem>
+#include <string>
 
 #include "Q-Tip/Math/Point.h"
 #include "Q-Tip/Mods/Moddable.h"
@@ -46,7 +47,7 @@ private:
 
     typedef struct FontMeta {
         fs::path path;
-        float size;
+        float size = 0.0f;
     } FontMeta;
 
     FontMeta _meta;

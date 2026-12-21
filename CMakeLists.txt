@@ -20,7 +20,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(FetchContent)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build static libraries" FORCE)
+    # QTip and its SDL dependencies are explicitly configured as static below.
+    # Do not force BUILD_SHARED_LIBS globally for the consuming project.
 
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
@@ -245,9 +246,9 @@ else()
         set_target_properties(QTipIOSExample PROPERTIES
             MACOSX_BUNDLE TRUE
             MACOSX_BUNDLE_GUI_IDENTIFIER
-                "io.github.c_plusplus_dev.qtip.ios-example"
+                "io.github.c-plusplus-dev.qtip.ios-example"
             XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
-                "io.github.c_plusplus_dev.qtip.ios-example"
+                "io.github.c-plusplus-dev.qtip.ios-example"
         )
 
         target_link_libraries(QTipIOSExample PRIVATE

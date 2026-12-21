@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <iostream>
 
+#include "Q-Tip/Mods/Mod.h"
+
 using namespace QTip;
 
 namespace {
@@ -218,6 +220,14 @@ int main() {
             "Q-Tip Timed Feature Test",
             width / 2.0f,
             42.0f + std::sin(t * 2.5f) * 5.0f,
+            Color::white
+        );
+
+        window->renderTextCentered(
+            font,
+            fmt("fps: %f", QTipRuntime::fps()).c_str(),
+            width / 8.0f,
+            42.0f,
             Color::white
         );
 

@@ -24,6 +24,7 @@ QTipRuntime QTipRuntime::_instance;
 
 QTipRuntime::QTipRuntime() {
     _modInstance = ModLoader::create();
+    setTargetFPS(0); // unlimited default
 }
 
 QTipRuntime::~QTipRuntime() {
@@ -45,6 +46,34 @@ void QTipRuntime::fetchEvents() {
     if (!_instance._hasInit)
         if (!init())
             return;
+
+    waitForFPS();
+
+    const auto now = SteadyClock::now();
+
+    if (_instance._firstFrame) {
+        _instance._firstFrame = false;
+        _instance._deltaTime = 0.0f;
+        _instance._fps = 0.0f;
+    } else {
+        _instance._deltaTime = std::chrono::duration<float>(
+            now - _instance._frameBegin
+        ).count();
+
+        if (_instance._deltaTime > 0.0f) {
+            const float instantaneousFPS = 1.0f / _instance._deltaTime;
+
+            constexpr float smoothing = 0.1f;
+
+            if (_instance._fps == 0.0f)
+                _instance._fps = instantaneousFPS;
+            else
+                _instance._fps += smoothing * (instantaneousFPS - _instance._fps);
+        }
+    }
+
+    _instance._frameBegin = now;
+
     for (Window* window : _instance._windows)
         window->beginFrame();
 
@@ -194,8 +223,45 @@ void QTipRuntime::gamepadReceivesEventsInBackground(bool receives) {
     );
 }
 
+void QTipRuntime::setTargetFPS(float fps) {
+    if (fps <= 0.0f || !std::isfinite(fps)) {
+        _instance._fpsDuration = Duration::zero();
+        return;
+    }
+
+    const double secondsPerFrame = 1.0 / static_cast<double>(fps);
+    const double maximumSeconds =
+        std::chrono::duration<double>(Duration::max()).count();
+
+    if (!std::isfinite(secondsPerFrame) || secondsPerFrame >= maximumSeconds) {
+        _instance._fpsDuration = Duration::max();
+        return;
+    }
+
+    _instance._fpsDuration = std::chrono::duration_cast<Duration>(
+        std::chrono::duration<double>(secondsPerFrame)
+    );
+
+    // A very high requested FPS can round down to a zero clock duration.
+    // Keep the cap enabled at the clock's finest representable interval.
+    if (_instance._fpsDuration <= Duration::zero())
+        _instance._fpsDuration = Duration{1};
+}
+
+float QTipRuntime::deltaTime() {
+    return _instance._deltaTime;
+}
+
+float QTipRuntime::fps() {
+    return _instance._fps;
+}
+
 void QTipRuntime::registerWindow(Window* window) {
-    _instance._windows.push_back(window);
+    if (!window)
+        return;
+
+    if (std::ranges::find(_instance._windows, window) == _instance._windows.end())
+        _instance._windows.push_back(window);
 }
 
 void QTipRuntime::unregisterWindow(Window* window) {
@@ -203,14 +269,36 @@ void QTipRuntime::unregisterWindow(Window* window) {
 }
 
 void QTipRuntime::replaceWindow(Window* oldWindow, Window* newWindow) {
+    if (!oldWindow || !newWindow || oldWindow == newWindow)
+        return;
+
     const auto it = std::ranges::find(_instance._windows, oldWindow);
 
-    if (it != _instance._windows.end()) {
-        *it = newWindow;
+    // Moving an unregistered/closed Window must not register it as a side effect.
+    if (it == _instance._windows.end())
+        return;
+
+    *it = newWindow;
+}
+
+void QTipRuntime::waitForFPS() {
+    if (_instance._fpsDuration <= Duration::zero() ||
+        _instance._frameBegin == TimePoint{}) {
         return;
     }
 
-    _instance._windows.push_back(newWindow);
+    const auto elapsed = SteadyClock::now() - _instance._frameBegin;
+
+    if (elapsed >= _instance._fpsDuration)
+        return;
+
+    const auto remaining = _instance._fpsDuration - elapsed;
+    const auto remainingNanoseconds =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(remaining);
+
+    if (remainingNanoseconds > std::chrono::nanoseconds::zero()) {
+        SDL_DelayNS(static_cast<Uint64>(remainingNanoseconds.count()));
+    }
 }
 
 std::optional<Event> QTipRuntime::pollEvent(const Window* window) {

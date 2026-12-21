@@ -1,20 +1,25 @@
 #include <Q-Tip/Clock.h>
-#include <SDL3/SDL.h>
 
 QTIP_CODE_BEGIN
 
 Clock::Clock() {
-    start = SDL_GetTicks();
+    start = SteadyClock::now();
     lastCall = start;
 }
 
-uint64_t Clock::now() const {
-    return SDL_GetTicks() - start;
+ms Clock::now() const {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        SteadyClock::now() - start
+    ).count();
 }
 
-uint64_t Clock::elapsedFromLastCall() {
-    const uint64_t current = SDL_GetTicks();
-    const uint64_t delta = current - lastCall;
+ms Clock::elapsedFromLastCall() {
+    const auto current = SteadyClock::now();
+
+    const auto delta = std::chrono::duration_cast<std::chrono::milliseconds>(
+        current - lastCall
+    ).count();
+
     lastCall = current;
     return delta;
 }

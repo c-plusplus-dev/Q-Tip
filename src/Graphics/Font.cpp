@@ -41,6 +41,14 @@ Font& Font::operator=(const Font& other) {
 }
 
 void Font::copy(const Font& other) {
+    // Copying an invalid (including moved-from) Font must produce an invalid
+    // destination rather than silently retaining the destination's old font.
+    if (!other._font) {
+        destroy();
+        _meta = other._meta;
+        return;
+    }
+
     if (!QTipRuntime::init())
         return;
 
@@ -52,6 +60,7 @@ void Font::copy(const Font& other) {
         return;
     }
 
+    // Open first so a failed copy leaves the existing destination unchanged.
     destroy();
 
     _meta = other._meta;

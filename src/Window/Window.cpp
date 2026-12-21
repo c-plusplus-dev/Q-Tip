@@ -4,6 +4,7 @@
 
 #include "Q-Tip/Window/Window.h"
 
+#include <cmath>
 #include <utility>
 
 #include "../include/Helpers.h"
@@ -20,12 +21,17 @@ Window::Window(const char* title, float width, float height) {
         return;
     if (!open(title, width, height))
         return;
+
     ModLoader::windowCreated(*this);
+    _modLifecycleActive = true;
 }
 
 Window::~Window() {
-    if (_window)
+    if (_modLifecycleActive) {
         ModLoader::windowDestroyed(*this);
+        _modLifecycleActive = false;
+    }
+
     QTipRuntime::unregisterWindow(this);
     destroy();
 }
@@ -33,20 +39,24 @@ Window::~Window() {
 Window::Window(Window&& other) noexcept
     : _window(other._window),
       _renderer(std::move(other._renderer)),
+      _input(std::move(other._input)),
       _width(other._width),
       _height(other._height),
       _shouldClose(other._shouldClose),
-      _input(std::move(other._input)),
-      _id(other._id) {
+      _id(other._id),
+      _modLifecycleActive(other._modLifecycleActive) {
+    if (_renderer)
+        _renderer->_window = this;
+
     QTipRuntime::replaceWindow(&other, this);
 
     other._window = nullptr;
+    other._renderer.reset();
     other._width = 0;
     other._height = 0;
     other._shouldClose = true;
-    other.close();
-
-    _renderer.value()._window = this; // set window to this
+    other._id = 0;
+    other._modLifecycleActive = false;
 }
 
 Window& Window::operator=(Window&& other) noexcept {
@@ -54,48 +64,57 @@ Window& Window::operator=(Window&& other) noexcept {
         return *this;
     }
 
-    // Remove this object from the runtime before destroying
-    // the resources it currently owns.
-    QTipRuntime::unregisterWindow(this);
+    if (_modLifecycleActive) {
+        ModLoader::windowDestroyed(*this);
+        _modLifecycleActive = false;
+    }
 
+    QTipRuntime::unregisterWindow(this);
     destroy();
 
     _window = other._window;
     _renderer = std::move(other._renderer);
+    _input = std::move(other._input);
     _width = other._width;
     _height = other._height;
     _shouldClose = other._shouldClose;
-    _input = std::move(other._input);
     _id = other._id;
+    _modLifecycleActive = other._modLifecycleActive;
 
-    _renderer.value()._window = this; // set window to this
+    if (_renderer)
+        _renderer->_window = this;
 
-    // Transfer other's runtime registration to this object.
     QTipRuntime::replaceWindow(&other, this);
 
     other._window = nullptr;
+    other._renderer.reset();
     other._width = 0;
     other._height = 0;
     other._shouldClose = true;
-    other.close();
+    other._id = 0;
+    other._modLifecycleActive = false;
 
     return *this;
 }
 
 void Window::destroy() {
+    QTipRuntime::unregisterWindow(this);
+
     if (_renderer) {
         _renderer->destroy();
         _renderer.reset();
     }
 
-    if (!_window) {
-        return;
+    if (_window) {
+        SDL_StopTextInput(_window);
+        SDL_DestroyWindow(_window);
+        _window = nullptr;
     }
 
-    SDL_StopTextInput(_window);
-
-    SDL_DestroyWindow(_window);
-    _window = nullptr;
+    _id = 0;
+    _width = 0;
+    _height = 0;
+    _shouldClose = true;
 }
 
 bool Window::open(const char* title, float width, float height) {
@@ -127,9 +146,13 @@ bool Window::open(const char* title, float width, float height) {
     _shouldClose = false;
 
     _renderer.emplace(_window);
-    if (_renderer && _renderer->_renderer) // if creation fails and the mode is not ErrorMode::DialogAndExit
-        _renderer->_window = this;
 
+    if (!_renderer->_renderer) {
+        destroy();
+        return false;
+    }
+
+    _renderer->_window = this;
     SDL_StartTextInput(_window);
 
     _id = SDL_GetWindowID(_window);
@@ -140,17 +163,7 @@ bool Window::open(const char* title, float width, float height) {
 }
 
 void Window::close() {
-    if (!_window)
-        return;
-
-    QTipRuntime::unregisterWindow(this);
-
     destroy();
-
-    _id = 0;
-    _width = 0;
-    _height = 0;
-    _shouldClose = true;
 }
 
 void Window::requestClose() {
@@ -186,17 +199,6 @@ void Window::setSize(float width, float height) {
 
     _width = width;
     _height = height;
-}
-
-void Window::setTargetFPS(float fps) {
-    if (fps <= 0 || !std::isfinite(fps)) {
-        _fpsDuration = Duration::zero();
-        return;
-    }
-    const double seconds_per_frame = 1.0 / fps;
-    _fpsDuration = std::chrono::duration_cast<Duration>(
-        std::chrono::duration<double>(seconds_per_frame)
-    );
 }
 
 [[nodiscard]] float Window::width() const {
@@ -252,7 +254,6 @@ const Event* Window::peekEvent() const {
 
 void Window::beginFrame() {
     _input.beginFrame();
-    _frameBegin = SteadyClock::now();
 }
 
 Window::operator SDL_Window*() const {
