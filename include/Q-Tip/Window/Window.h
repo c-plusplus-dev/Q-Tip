@@ -47,7 +47,6 @@ public:
 
     void setTitle(const char* title);
     void setSize(float width, float height);
-    void setTargetFPS(float fps);
 
     [[nodiscard]] float width() const;
     [[nodiscard]] float height() const;
@@ -69,10 +68,6 @@ public:
     operator SDL_Window*() const;
 
 private:
-    using SteadyClock = std::chrono::steady_clock;
-    using TimePoint = SteadyClock::time_point;
-    using Duration = SteadyClock::duration;
-
     SDL_Window* _window = nullptr;
     std::optional<Renderer> _renderer;
     Input _input{};
@@ -80,8 +75,6 @@ private:
     float _height = 0;
     bool _shouldClose = false;
     uint32_t _id = 0;
-    TimePoint _frameBegin;
-    Duration _fpsDuration{};
     bool _modLifecycleActive = false;
 
     friend class Texture;

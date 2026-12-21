@@ -13,9 +13,10 @@
 #include "Events/Event.h"
 
 QTIP_CODE_BEGIN
-    class ModLoader;
 
-    class Window;
+class ModLoader;
+
+class Window;
 
 enum class ErrorMode {
     DialogAndExit,
@@ -48,7 +49,13 @@ public:
 
     static void gamepadReceivesEventsInBackground(bool receives);
 
+    static void setTargetFPS(float fps);
+
 private:
+    using SteadyClock = std::chrono::steady_clock;
+    using TimePoint = SteadyClock::time_point;
+    using Duration = SteadyClock::duration;
+
     QTipRuntime();
 
     ~QTipRuntime();
@@ -61,10 +68,18 @@ private:
 
     bool _hasInit = false;
 
+    TimePoint _frameBegin;
+    TimePoint _lastPresent;
+
+    Duration _fpsDuration{};
+
     static void registerWindow(Window* window);
     static void unregisterWindow(Window* window);
 
     static void replaceWindow(Window* oldWindow, Window* newWindow);
+
+    static void windowPresent();
+    static void waitForFPS();
 
     static std::optional<Event> pollEvent(const Window* window);
     static const Event* peekEvent(const Window* window);
@@ -75,6 +90,7 @@ private:
     std::unique_ptr<ModLoader> _modInstance;
 
     friend class Window;
+    friend class Renderer;
     friend class Font;
     friend class ModLoader;
 };

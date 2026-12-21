@@ -202,24 +202,7 @@ void Renderer::present()
 
     SDL_RenderPresent(_renderer);
 
-    if (!_window ||
-        _window->_fpsDuration <= Window::Duration::zero() ||
-        _window->_frameBegin == Window::TimePoint{}) {
-        return;
-    }
-
-    const auto elapsed = Window::SteadyClock::now() - _window->_frameBegin;
-
-    if (elapsed >= _window->_fpsDuration)
-        return;
-
-    const auto remaining = _window->_fpsDuration - elapsed;
-    const auto remainingNanoseconds =
-        std::chrono::duration_cast<std::chrono::nanoseconds>(remaining);
-
-    if (remainingNanoseconds > std::chrono::nanoseconds::zero()) {
-        SDL_DelayNS(static_cast<Uint64>(remainingNanoseconds.count()));
-    }
+    QTipRuntime::windowPresent();
 }
 
 void Renderer::setRenderColor(Color color) {
@@ -246,7 +229,7 @@ void Renderer::renderThickLine(Line line, float thickness, bool rounded_edges) {
     DrawThickLine(_renderer, line.start.x, line.start.y, line.end.x, line.end.y, thickness);
 
     if (rounded_edges) {
-        const float radius = thickness / 2.0f;
+        const float radius = thickness / 2.0f - 1.0f;
         renderCircle({line.start, radius});
         renderCircle({line.end, radius});
     }

@@ -24,6 +24,7 @@ QTipRuntime QTipRuntime::_instance;
 
 QTipRuntime::QTipRuntime() {
     _modInstance = ModLoader::create();
+    setTargetFPS(1); // test
 }
 
 QTipRuntime::~QTipRuntime() {
@@ -45,6 +46,11 @@ void QTipRuntime::fetchEvents() {
     if (!_instance._hasInit)
         if (!init())
             return;
+
+    waitForFPS();
+
+    _instance._frameBegin = SteadyClock::now();
+
     for (Window* window : _instance._windows)
         window->beginFrame();
 
@@ -194,6 +200,31 @@ void QTipRuntime::gamepadReceivesEventsInBackground(bool receives) {
     );
 }
 
+void QTipRuntime::setTargetFPS(float fps) {
+    if (fps <= 0.0f || !std::isfinite(fps)) {
+        _instance._fpsDuration = Duration::zero();
+        return;
+    }
+
+    const double secondsPerFrame = 1.0 / static_cast<double>(fps);
+    const double maximumSeconds =
+        std::chrono::duration<double>(Duration::max()).count();
+
+    if (!std::isfinite(secondsPerFrame) || secondsPerFrame >= maximumSeconds) {
+        _instance._fpsDuration = Duration::max();
+        return;
+    }
+
+    _instance._fpsDuration = std::chrono::duration_cast<Duration>(
+        std::chrono::duration<double>(secondsPerFrame)
+    );
+
+    // A very high requested FPS can round down to a zero clock duration.
+    // Keep the cap enabled at the clock's finest representable interval.
+    if (_instance._fpsDuration <= Duration::zero())
+        _instance._fpsDuration = Duration{1};
+}
+
 void QTipRuntime::registerWindow(Window* window) {
     if (!window)
         return;
@@ -217,6 +248,32 @@ void QTipRuntime::replaceWindow(Window* oldWindow, Window* newWindow) {
         return;
 
     *it = newWindow;
+}
+
+void QTipRuntime::windowPresent() {
+    const auto now = SteadyClock::now();
+    if (now > _instance._lastPresent)
+        _instance._lastPresent = now;
+}
+
+void QTipRuntime::waitForFPS() {
+    if (_instance._fpsDuration <= Duration::zero() ||
+        _instance._frameBegin == TimePoint{}) {
+        return;
+    }
+
+    const auto elapsed = SteadyClock::now() - _instance._frameBegin;
+
+    if (elapsed >= _instance._fpsDuration)
+        return;
+
+    const auto remaining = _instance._fpsDuration - elapsed;
+    const auto remainingNanoseconds =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(remaining);
+
+    if (remainingNanoseconds > std::chrono::nanoseconds::zero()) {
+        SDL_DelayNS(static_cast<Uint64>(remainingNanoseconds.count()));
+    }
 }
 
 std::optional<Event> QTipRuntime::pollEvent(const Window* window) {

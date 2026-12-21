@@ -44,8 +44,6 @@ Window::Window(Window&& other) noexcept
       _height(other._height),
       _shouldClose(other._shouldClose),
       _id(other._id),
-      _frameBegin(other._frameBegin),
-      _fpsDuration(other._fpsDuration),
       _modLifecycleActive(other._modLifecycleActive) {
     if (_renderer)
         _renderer->_window = this;
@@ -58,8 +56,6 @@ Window::Window(Window&& other) noexcept
     other._height = 0;
     other._shouldClose = true;
     other._id = 0;
-    other._frameBegin = {};
-    other._fpsDuration = Duration::zero();
     other._modLifecycleActive = false;
 }
 
@@ -83,8 +79,6 @@ Window& Window::operator=(Window&& other) noexcept {
     _height = other._height;
     _shouldClose = other._shouldClose;
     _id = other._id;
-    _frameBegin = other._frameBegin;
-    _fpsDuration = other._fpsDuration;
     _modLifecycleActive = other._modLifecycleActive;
 
     if (_renderer)
@@ -98,8 +92,6 @@ Window& Window::operator=(Window&& other) noexcept {
     other._height = 0;
     other._shouldClose = true;
     other._id = 0;
-    other._frameBegin = {};
-    other._fpsDuration = Duration::zero();
     other._modLifecycleActive = false;
 
     return *this;
@@ -123,7 +115,6 @@ void Window::destroy() {
     _width = 0;
     _height = 0;
     _shouldClose = true;
-    _frameBegin = {};
 }
 
 bool Window::open(const char* title, float width, float height) {
@@ -210,31 +201,6 @@ void Window::setSize(float width, float height) {
     _height = height;
 }
 
-void Window::setTargetFPS(float fps) {
-    if (fps <= 0.0f || !std::isfinite(fps)) {
-        _fpsDuration = Duration::zero();
-        return;
-    }
-
-    const double secondsPerFrame = 1.0 / static_cast<double>(fps);
-    const double maximumSeconds =
-        std::chrono::duration<double>(Duration::max()).count();
-
-    if (!std::isfinite(secondsPerFrame) || secondsPerFrame >= maximumSeconds) {
-        _fpsDuration = Duration::max();
-        return;
-    }
-
-    _fpsDuration = std::chrono::duration_cast<Duration>(
-        std::chrono::duration<double>(secondsPerFrame)
-    );
-
-    // A very high requested FPS can round down to a zero clock duration.
-    // Keep the cap enabled at the clock's finest representable interval.
-    if (_fpsDuration <= Duration::zero())
-        _fpsDuration = Duration{1};
-}
-
 [[nodiscard]] float Window::width() const {
     return _width;
 }
@@ -288,7 +254,6 @@ const Event* Window::peekEvent() const {
 
 void Window::beginFrame() {
     _input.beginFrame();
-    _frameBegin = SteadyClock::now();
 }
 
 Window::operator SDL_Window*() const {

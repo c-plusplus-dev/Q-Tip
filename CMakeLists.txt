@@ -246,9 +246,9 @@ else()
         set_target_properties(QTipIOSExample PROPERTIES
             MACOSX_BUNDLE TRUE
             MACOSX_BUNDLE_GUI_IDENTIFIER
-                "io.github.c_plusplus_dev.qtip.ios-example"
+                "io.github.c-plusplus-dev.qtip.ios-example"
             XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER
-                "io.github.c_plusplus_dev.qtip.ios-example"
+                "io.github.c-plusplus-dev.qtip.ios-example"
         )
 
         target_link_libraries(QTipIOSExample PRIVATE
