@@ -424,23 +424,27 @@ void Renderer::renderTexture(Texture& texture, Rect srcRect, Rect dstRect) {
     );
 }
 
-void Renderer::setTarget(RenderTexture& renderTarget) {
+bool Renderer::setTarget(RenderTexture& renderTarget) {
     if (!_renderer || !renderTarget.isValid() ||
         SDL_GetRendererFromTexture(renderTarget.nativeHandle()) != _renderer) {
-        return;
+        return false;
     }
 
     _renderTargetStack.push_back(SDL_GetRenderTarget(_renderer));
     SDL_SetRenderTarget(_renderer, renderTarget.nativeHandle());
+
+    return true;
 }
 
-void Renderer::resetTarget() {
+bool Renderer::resetTarget() {
     if (_renderTargetStack.empty()) {
-        return;
+        return false;
     }
 
     SDL_SetRenderTarget(_renderer, _renderTargetStack.back());
     _renderTargetStack.pop_back();
+
+    return true;
 }
 
 void Renderer::setClip(const Rect& clipRect) {

@@ -87,8 +87,8 @@ public:
 
     void renderTexture(Texture& texture, Rect srcRect, Rect dstRect);
 
-    void setTarget(RenderTexture& renderTarget);
-    void resetTarget();
+    bool setTarget(RenderTexture& renderTarget);
+    bool resetTarget();
 
     void setClip(const Rect& clipRect);
     void resetClip();
