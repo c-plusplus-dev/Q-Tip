@@ -69,7 +69,6 @@ private:
     bool _hasInit = false;
 
     TimePoint _frameBegin;
-    TimePoint _lastPresent;
 
     Duration _fpsDuration{};
 
@@ -78,7 +77,6 @@ private:
 
     static void replaceWindow(Window* oldWindow, Window* newWindow);
 
-    static void windowPresent();
     static void waitForFPS();
 
     static std::optional<Event> pollEvent(const Window* window);

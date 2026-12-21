@@ -1,6 +1,7 @@
 #ifndef QTIP_CLOCK_H
 #define QTIP_CLOCK_H
 #include <Q-Tip/Config.h>
+#include <chrono>
 #include <cstdint>
 
 QTIP_CODE_BEGIN
@@ -15,9 +16,15 @@ public:
 
     [[nodiscard]] ms elapsedFromLastCall();
 
+    [[nodiscard]] float deltaTime();
+
 private:
-    uint64_t start;
-    uint64_t lastCall;
+    using SteadyClock = std::chrono::steady_clock;
+    using TimePoint = SteadyClock::time_point;
+
+    TimePoint start;
+    TimePoint lastCall;
+    TimePoint lastDelta;
 };
 
 QTIP_CODE_END

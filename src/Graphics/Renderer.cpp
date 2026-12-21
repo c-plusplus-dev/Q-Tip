@@ -201,8 +201,6 @@ void Renderer::present()
         ModLoader::beforePresent(*_window);
 
     SDL_RenderPresent(_renderer);
-
-    QTipRuntime::windowPresent();
 }
 
 void Renderer::setRenderColor(Color color) {

@@ -24,7 +24,7 @@ QTipRuntime QTipRuntime::_instance;
 
 QTipRuntime::QTipRuntime() {
     _modInstance = ModLoader::create();
-    setTargetFPS(1); // test
+    setTargetFPS(12); // test
 }
 
 QTipRuntime::~QTipRuntime() {
@@ -248,12 +248,6 @@ void QTipRuntime::replaceWindow(Window* oldWindow, Window* newWindow) {
         return;
 
     *it = newWindow;
-}
-
-void QTipRuntime::windowPresent() {
-    const auto now = SteadyClock::now();
-    if (now > _instance._lastPresent)
-        _instance._lastPresent = now;
 }
 
 void QTipRuntime::waitForFPS() {
